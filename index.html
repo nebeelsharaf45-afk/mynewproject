@@ -1,0 +1,1325 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Search, ShoppingCart, Menu, X, Star, MessageCircle, ChevronRight, ChevronDown,
+  Plus, Minus, Check, CheckCircle2, Package, ShieldCheck, Headphones, Zap,
+  Smartphone, Sun, Wind, Gauge, Sparkles, Lightbulb, Truck, Armchair, Car,
+  Droplets, TrendingUp, Fan, AlertCircle, MapPin, SlidersHorizontal
+} from 'lucide-react';
+
+/* ------------------------------------------------------------------ */
+/* CONFIG                                                              */
+/* ------------------------------------------------------------------ */
+const BRAND = 'AUTOVATE';
+const OWNER = 'Nebeel Sharaf';
+const WHATSAPP_NUMBER = '919747995931';
+
+const buildProductMessage = (product, qty) =>
+  `Hello Nebeel, I would like to order this product:\n\nProduct: ${product.name}\nPrice: ₹${product.price}\nQuantity: ${qty}\nProduct ID: ${product.id}\n\nPlease provide availability and delivery details.`;
+
+const buildCartMessage = (items, total) => {
+  const lines = items
+    .map((it, i) => `${i + 1}. ${it.name} × ${it.qty} — ₹${it.price} each`)
+    .join('\n');
+  return `Hello Nebeel, I would like to order:\n\n${lines}\n\nTotal: ₹${total}\n\nPlease confirm availability and delivery details.`;
+};
+
+const buildHelpMessage = () => `Hello, I need help with an automotive accessory.`;
+
+const waLink = (message) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+
+/* ------------------------------------------------------------------ */
+/* PRODUCT DATA (structured — add new products here only)             */
+/* ------------------------------------------------------------------ */
+const CATEGORIES = [
+  { id: 'Interior', name: 'Interior Accessories', desc: 'Organize and upgrade your cabin', icon: Armchair },
+  { id: 'Exterior', name: 'Exterior Accessories', desc: 'Protect and style the outside', icon: Car },
+  { id: 'Electronics', name: 'Car Electronics', desc: 'Smart tech for the road', icon: Smartphone },
+  { id: 'Cleaning', name: 'Cleaning & Care', desc: 'Keep it showroom fresh', icon: Droplets },
+  { id: 'Safety', name: 'Safety & Utility', desc: 'Drive with confidence', icon: ShieldCheck },
+  { id: 'Lighting', name: 'Lighting', desc: 'See and be seen, better', icon: Lightbulb },
+  { id: 'Comfort', name: 'Car Comfort', desc: 'Small touches, big difference', icon: Wind },
+  { id: 'Trending', name: 'Trending Products', desc: 'What drivers want right now', icon: TrendingUp },
+];
+
+const PRODUCTS = [
+  { id: 'AUTO-001', slug: 'magnetic-phone-holder', name: 'Magnetic Car Phone Holder', category: 'Electronics', description: 'Strong magnetic mount that grips your phone securely on any dashboard or vent.', price: 799, originalPrice: 1199, discount: 33, rating: 4.5, reviewCount: 128, icon: Smartphone, stock: true, tags: ['phone', 'mount', 'electronics', 'dashboard'], isFeatured: true, isBestSeller: true, isNew: false,
+    features: ['360° rotating magnetic head', 'Scratch-safe silicone lining', 'Fits all phone sizes', 'Tool-free vent/dash install'],
+    variants: [{ name: 'Mount Type', options: ['Vent Mount', 'Dashboard Mount'] }] },
+  { id: 'AUTO-002', slug: 'led-interior-lights', name: 'Premium LED Interior Lights', category: 'Lighting', description: 'App-controlled ambient LED strip kit that transforms your cabin lighting.', price: 1499, originalPrice: 2199, discount: 32, rating: 4.6, reviewCount: 89, icon: Lightbulb, stock: true, tags: ['led', 'interior', 'lighting', 'ambient'], isFeatured: true, isBestSeller: false, isNew: true,
+    features: ['16 million colors via app', 'Sound-reactive mode', 'Easy peel-and-stick install', 'Low power draw'],
+    variants: [{ name: 'Length', options: ['2m Kit', '4m Kit'] }] },
+  { id: 'AUTO-003', slug: 'seat-gap-organizer', name: 'Car Seat Gap Organizer', category: 'Interior', description: 'Stops items falling into the seat gap and adds a handy cup holder.', price: 599, originalPrice: 899, discount: 33, rating: 4.3, reviewCount: 64, icon: Package, stock: true, tags: ['organizer', 'interior', 'seat', 'storage'], isFeatured: true, isBestSeller: false, isNew: false,
+    features: ['Built-in cup/phone holder', 'PU leather finish', 'Fits driver & passenger side', 'Wipeable surface'],
+    variants: [{ name: 'Color', options: ['Black', 'Grey'] }] },
+  { id: 'AUTO-004', slug: 'wireless-car-charger', name: 'Wireless Car Charger', category: 'Electronics', description: 'Auto-clamping wireless charging mount with fast 15W output.', price: 1299, originalPrice: 1799, discount: 28, rating: 4.4, reviewCount: 156, icon: Zap, stock: true, tags: ['charger', 'wireless', 'electronics'], isFeatured: true, isBestSeller: true, isNew: false,
+    features: ['15W fast wireless charging', 'Auto-clamp sensor', 'Case-friendly design', 'Overheat protection'],
+    variants: [] },
+  { id: 'AUTO-005', slug: 'car-cleaning-kit', name: 'Car Cleaning Kit', category: 'Cleaning', description: 'Complete detailing kit covering exterior wash, glass and interior wipe-down.', price: 899, originalPrice: 1299, discount: 31, rating: 4.7, reviewCount: 210, icon: Droplets, stock: true, tags: ['cleaning', 'detailing', 'wash', 'care'], isFeatured: true, isBestSeller: true, isNew: false,
+    features: ['pH-balanced shampoo', 'Microfiber cloth set', 'Interior & glass cleaner', 'Compact storage caddy'],
+    variants: [] },
+  { id: 'AUTO-006', slug: 'dashboard-phone-mount', name: 'Dashboard Phone Mount', category: 'Electronics', description: 'Adjustable gooseneck mount for a stable, glare-free viewing angle.', price: 549, originalPrice: 799, discount: 31, rating: 4.2, reviewCount: 47, icon: Smartphone, stock: true, tags: ['phone', 'mount', 'dashboard'], isFeatured: true, isBestSeller: false, isNew: false,
+    features: ['Flexible gooseneck arm', 'One-hand grip release', 'Strong adhesive base', 'Fits 4"–7" phones'],
+    variants: [] },
+  { id: 'AUTO-007', slug: 'car-air-freshener', name: 'Car Air Freshener', category: 'Comfort', description: 'Long-lasting vent-clip air freshener with a refined, non-overpowering scent.', price: 349, originalPrice: 499, discount: 30, rating: 4.1, reviewCount: 93, icon: Wind, stock: true, tags: ['freshener', 'comfort', 'scent'], isFeatured: true, isBestSeller: false, isNew: false,
+    features: ['Lasts up to 60 days', 'Adjustable scent intensity', 'Vent-clip design', 'Refill compatible'],
+    variants: [{ name: 'Scent', options: ['Ocean Breeze', 'Black Musk', 'Citrus'] }] },
+  { id: 'AUTO-008', slug: 'tpms', name: 'Tire Pressure Monitoring System', category: 'Safety', description: 'Real-time tire pressure and temperature monitoring with in-cabin alerts.', price: 2499, originalPrice: 3499, discount: 29, rating: 4.6, reviewCount: 72, icon: Gauge, stock: true, tags: ['tpms', 'safety', 'tires', 'monitoring'], isFeatured: true, isBestSeller: false, isNew: true,
+    features: ['Live pressure & temp readout', 'Low-pressure audible alert', 'Solar-assisted display', '4 external sensors included'],
+    variants: [] },
+  { id: 'AUTO-009', slug: 'led-headlight-bulbs', name: 'LED Headlight Bulbs', category: 'Lighting', description: 'Bright, focused LED headlight upgrade with easy plug-and-play install.', price: 1799, originalPrice: 2599, discount: 31, rating: 4.5, reviewCount: 134, icon: Lightbulb, stock: true, tags: ['led', 'headlight', 'lighting'], isFeatured: true, isBestSeller: true, isNew: false,
+    features: ['6500K daylight white', 'Plug-and-play install', 'Built-in cooling fan', 'Long 30,000hr lifespan'],
+    variants: [{ name: 'Fitment', options: ['H4', 'H7', '9005/HB3'] }] },
+  { id: 'AUTO-010', slug: 'car-sunshade', name: 'Car Sunshade', category: 'Exterior', description: 'Foldable reflective sunshade that keeps your cabin cool and protected.', price: 449, originalPrice: 649, discount: 31, rating: 4.0, reviewCount: 58, icon: Sun, stock: true, tags: ['sunshade', 'exterior', 'uv', 'cooling'], isFeatured: true, isBestSeller: false, isNew: false,
+    features: ['Blocks 99% UV rays', 'Collapsible for storage', 'Universal windshield fit', 'Reflective double layer'],
+    variants: [] },
+  { id: 'AUTO-011', slug: 'seat-back-organizer', name: 'Seat Back Organizer', category: 'Interior', description: 'Multi-pocket back-seat organizer for tidy, accessible storage.', price: 699, originalPrice: 999, discount: 30, rating: 4.3, reviewCount: 41, icon: Package, stock: false, tags: ['organizer', 'interior', 'storage', 'backseat'], isFeatured: true, isBestSeller: false, isNew: false,
+    features: ['Multiple storage pockets', 'Tablet holder pocket', 'Adjustable headrest straps', 'Durable tear-resistant fabric'],
+    variants: [] },
+  { id: 'AUTO-012', slug: 'portable-vacuum', name: 'Portable Car Vacuum Cleaner', category: 'Cleaning', description: 'Compact, powerful handheld vacuum for quick interior clean-ups.', price: 1699, originalPrice: 2399, discount: 29, rating: 4.5, reviewCount: 187, icon: Fan, stock: true, tags: ['vacuum', 'cleaning', 'portable'], isFeatured: true, isBestSeller: true, isNew: false,
+    features: ['Strong 6000Pa suction', 'Rechargeable battery', 'Washable HEPA filter', 'Includes crevice nozzle'],
+    variants: [] },
+];
+
+const SEED_REVIEWS = [
+  { id: 1, name: 'Arjun M.', rating: 5, review: 'The phone holder is rock solid, no wobble even on rough roads. Ordering on WhatsApp was super quick too.', product: 'Magnetic Car Phone Holder', date: '2026-07-18' },
+  { id: 2, name: 'Priya S.', rating: 5, review: 'Cleaning kit exceeded expectations — my car interior looks brand new. Great value for the price.', product: 'Car Cleaning Kit', date: '2026-07-22' },
+  { id: 3, name: 'Rahul K.', rating: 4, review: 'LED headlights are a massive upgrade from stock bulbs. Installation took about 15 minutes.', product: 'LED Headlight Bulbs', date: '2026-08-01' },
+  { id: 4, name: 'Fathima N.', rating: 5, review: 'Nebeel was very responsive on WhatsApp and helped me pick the right fitment for my car.', product: 'LED Headlight Bulbs', date: '2026-08-05' },
+  { id: 5, name: 'Vishnu T.', rating: 4, review: 'Vacuum is surprisingly powerful for its size. Battery lasts long enough for a full interior clean.', product: 'Portable Car Vacuum Cleaner', date: '2026-08-08' },
+];
+
+/* ------------------------------------------------------------------ */
+/* SMALL HELPERS                                                       */
+/* ------------------------------------------------------------------ */
+function useReveal() {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { setVisible(true); obs.unobserve(el); } }),
+      { threshold: 0.15 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return [ref, visible];
+}
+
+function Reveal({ children, className = '', delay = 0 }) {
+  const [ref, visible] = useReveal();
+  return (
+    <div
+      ref={ref}
+      className={className}
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translateY(0)' : 'translateY(28px)',
+        transition: `opacity .6s ease ${delay}s, transform .6s ease ${delay}s`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Stars({ rating, size = 14 }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star
+          key={n}
+          size={size}
+          style={{ color: 'var(--gold)' }}
+          fill={n <= Math.round(rating) ? 'var(--gold)' : 'none'}
+          strokeWidth={1.5}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Badge({ children, tone = 'accent' }) {
+  const tones = {
+    accent: { background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid rgba(255,74,35,0.35)' },
+    gold: { background: 'rgba(201,169,97,0.12)', color: 'var(--gold)', border: '1px solid rgba(201,169,97,0.35)' },
+    green: { background: 'rgba(74,222,128,0.12)', color: 'var(--stock)', border: '1px solid rgba(74,222,128,0.3)' },
+    red: { background: 'rgba(248,113,113,0.12)', color: 'var(--out)', border: '1px solid rgba(248,113,113,0.3)' },
+  };
+  return (
+    <span
+      className="font-mono uppercase tracking-wider text-[10px] font-semibold px-2 py-1 rounded"
+      style={tones[tone]}
+    >
+      {children}
+    </span>
+  );
+}
+
+function IconTile({ Icon, size = 'normal' }) {
+  const dims = size === 'large' ? 'w-full h-48' : 'w-full h-40';
+  const iconSize = size === 'large' ? 56 : 40;
+  return (
+    <div
+      className={`${dims} flex items-center justify-center rounded-t-xl relative overflow-hidden`}
+      style={{
+        background: 'linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%)',
+        borderBottom: '1px solid var(--border)',
+      }}
+    >
+      <div
+        className="absolute inset-0 opacity-40"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 12px)',
+        }}
+      />
+      <Icon size={iconSize} style={{ color: 'var(--accent)' }} strokeWidth={1.4} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* NAV                                                                  */
+/* ------------------------------------------------------------------ */
+function Nav({ cartCount, onCartClick, onNav, mobileOpen, setMobileOpen, searchOpen, setSearchOpen, searchQuery, setSearchQuery }) {
+  const links = [
+    ['home', 'Home'], ['shop', 'Shop'], ['categories', 'Categories'],
+    ['best-sellers', 'Best Sellers'], ['about', 'About'], ['feedback', 'Feedback'], ['contact', 'Contact'],
+  ];
+  return (
+    <header
+      className="sticky top-0 z-40 backdrop-blur"
+      style={{ background: 'rgba(10,11,13,0.92)', borderBottom: '1px solid var(--border)' }}
+    >
+      <div className="max-w-7xl mx-auto px-4 md:px-6">
+        <div className="flex items-center justify-between h-16">
+          <button onClick={() => onNav('home')} className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 rounded flex items-center justify-center" style={{ background: 'var(--accent)' }}>
+              <Car size={18} color="#0A0B0D" strokeWidth={2.2} />
+            </div>
+            <span className="font-display text-xl tracking-wide" style={{ color: 'var(--text)' }}>{BRAND}</span>
+          </button>
+
+          <nav className="hidden lg:flex items-center gap-7">
+            {links.map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => onNav(id)}
+                className="font-body text-sm font-medium tracking-wide transition-colors"
+                style={{ color: 'var(--text-muted)' }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text)')}
+                onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center relative">
+              {searchOpen ? (
+                <input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onBlur={() => !searchQuery && setSearchOpen(false)}
+                  placeholder="Search products..."
+                  className="font-body text-sm rounded-full px-4 py-2 w-56 outline-none"
+                  style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)' }}
+                />
+              ) : null}
+              <button
+                onClick={() => setSearchOpen(!searchOpen)}
+                className="w-9 h-9 flex items-center justify-center rounded-full ml-1"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <Search size={19} />
+              </button>
+            </div>
+            <button onClick={() => setSearchOpen(!searchOpen)} className="md:hidden w-9 h-9 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+              <Search size={19} />
+            </button>
+
+            <button onClick={onCartClick} className="relative w-9 h-9 flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>
+              <ShoppingCart size={19} />
+              {cartCount > 0 && (
+                <span
+                  className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] font-bold"
+                  style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+                >
+                  {cartCount > 9 ? '9+' : cartCount}
+                </span>
+              )}
+            </button>
+
+            <a
+              href={waLink(buildHelpMessage())}
+              target="_blank" rel="noopener noreferrer"
+              className="hidden md:flex items-center gap-1.5 font-body text-sm font-semibold px-4 py-2 rounded-full"
+              style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+            >
+              <MessageCircle size={15} /> WhatsApp
+            </a>
+
+            <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden w-9 h-9 flex items-center justify-center" style={{ color: 'var(--text)' }}>
+              {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
+        </div>
+
+        {searchOpen && (
+          <div className="md:hidden pb-3">
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products..."
+              className="font-body text-sm rounded-full px-4 py-2.5 w-full outline-none"
+              style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)' }}
+            />
+          </div>
+        )}
+      </div>
+
+      {mobileOpen && (
+        <div className="lg:hidden px-4 pb-4 flex flex-col gap-1" style={{ borderTop: '1px solid var(--border)' }}>
+          {links.map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => { onNav(id); setMobileOpen(false); }}
+              className="text-left font-body text-sm py-3 font-medium"
+              style={{ color: 'var(--text)', borderBottom: '1px solid var(--border)' }}
+            >
+              {label}
+            </button>
+          ))}
+          <a
+            href={waLink(buildHelpMessage())}
+            target="_blank" rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 font-body text-sm font-semibold px-4 py-3 rounded-full mt-3"
+            style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+          >
+            <MessageCircle size={16} /> Order on WhatsApp
+          </a>
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* HERO                                                                 */
+/* ------------------------------------------------------------------ */
+function Hero({ onNav }) {
+  return (
+    <section id="home" className="relative overflow-hidden" style={{ background: 'var(--bg)' }}>
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: 'radial-gradient(circle at 80% 20%, rgba(255,74,35,0.10), transparent 45%), radial-gradient(circle at 10% 80%, rgba(201,169,97,0.06), transparent 40%)',
+        }}
+      />
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-24 relative grid lg:grid-cols-2 gap-12 items-center">
+        <Reveal>
+          <div>
+            <div className="flex items-center gap-2 mb-5">
+              <span className="h-px w-8" style={{ background: 'var(--accent)' }} />
+              <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Automotive Accessories</span>
+            </div>
+            <h1 className="font-display uppercase text-5xl md:text-6xl leading-[1.05] tracking-tight" style={{ color: 'var(--text)' }}>
+              Upgrade<br />Your Drive.
+            </h1>
+            <p className="font-display text-xl md:text-2xl mt-3" style={{ color: 'var(--gold)' }}>
+              Premium accessories for every journey.
+            </p>
+            <p className="font-body text-base mt-5 max-w-md leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              Discover stylish, practical and carefully selected automotive accessories designed to make your car look better, feel better and drive smarter.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 mt-8">
+              <button
+                onClick={() => onNav('shop')}
+                className="font-body font-semibold text-sm px-6 py-3.5 rounded-full transition-transform hover:scale-[1.03]"
+                style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+              >
+                Shop Accessories
+              </button>
+              <a
+                href={waLink(buildHelpMessage())}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-2 font-body font-semibold text-sm px-6 py-3.5 rounded-full"
+                style={{ border: '1px solid var(--border)', color: 'var(--text)' }}
+              >
+                <MessageCircle size={16} /> Order on WhatsApp
+              </a>
+            </div>
+
+            <div className="flex items-center gap-6 md:gap-10 mt-12 pt-6" style={{ borderTop: '1px solid var(--border)' }}>
+              {[['12+', 'Products'], ['08', 'Categories'], ['4.5', 'Avg. Rating']].map(([n, l]) => (
+                <div key={l}>
+                  <div className="font-mono text-2xl font-bold" style={{ color: 'var(--text)' }}>{n}</div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider mt-1" style={{ color: 'var(--text-muted)' }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+
+        <Reveal delay={0.15}>
+          <div className="relative flex items-center justify-center">
+            <svg viewBox="0 0 400 400" className="w-full max-w-md">
+              <circle cx="200" cy="200" r="170" fill="none" stroke="var(--border)" strokeWidth="1" />
+              <circle cx="200" cy="200" r="140" fill="none" stroke="var(--border)" strokeWidth="1" />
+              {Array.from({ length: 40 }).map((_, i) => {
+                const angle = (i / 40) * 270 - 225;
+                const rad = (angle * Math.PI) / 180;
+                const isMajor = i % 5 === 0;
+                const r1 = isMajor ? 150 : 158;
+                const x1 = 200 + r1 * Math.cos(rad);
+                const y1 = 200 + r1 * Math.sin(rad);
+                const x2 = 200 + 170 * Math.cos(rad);
+                const y2 = 200 + 170 * Math.sin(rad);
+                return (
+                  <line key={i} x1={x1} y1={y1} x2={x2} y2={y2}
+                    stroke={i > 30 ? 'var(--accent)' : 'var(--text-muted)'}
+                    strokeWidth={isMajor ? 2 : 1} opacity={isMajor ? 0.9 : 0.4} />
+                );
+              })}
+              <line x1="200" y1="200" x2="290" y2="240" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="200" cy="200" r="10" fill="var(--accent)" />
+              <text x="200" y="150" textAnchor="middle" fontFamily="JetBrains Mono" fontSize="13" fill="var(--text-muted)" letterSpacing="2">KM/H</text>
+              <text x="200" y="260" textAnchor="middle" fontFamily="Oswald" fontSize="34" fontWeight="600" fill="var(--text)">120</text>
+              <circle cx="200" cy="200" r="170" fill="none" stroke="var(--accent)" strokeWidth="1" opacity="0.25" />
+            </svg>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* TRUST STRIP                                                         */
+/* ------------------------------------------------------------------ */
+function TrustStrip() {
+  const items = [
+    [ShieldCheck, 'Quality Checked Products'],
+    [MessageCircle, 'Easy WhatsApp Ordering'],
+    [Headphones, 'Customer Support'],
+    [Truck, 'Delivery Available'],
+    [Check, 'Easy Product Enquiries'],
+  ];
+  return (
+    <div style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-5 flex flex-wrap justify-center md:justify-between gap-x-8 gap-y-3">
+        {items.map(([Icon, label]) => (
+          <div key={label} className="flex items-center gap-2">
+            <Icon size={15} style={{ color: 'var(--accent)' }} />
+            <span className="font-body text-xs md:text-sm" style={{ color: 'var(--text-muted)' }}>{label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* CATEGORIES                                                          */
+/* ------------------------------------------------------------------ */
+function Categories({ onSelectCategory }) {
+  return (
+    <section id="categories" className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-20">
+      <Reveal>
+        <div className="flex items-end justify-between mb-8 flex-wrap gap-3">
+          <div>
+            <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Browse</span>
+            <h2 className="font-display uppercase text-3xl md:text-4xl mt-2" style={{ color: 'var(--text)' }}>Shop by Category</h2>
+          </div>
+        </div>
+      </Reveal>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {CATEGORIES.map((cat, i) => (
+          <Reveal key={cat.id} delay={i * 0.04}>
+            <button
+              onClick={() => onSelectCategory(cat.id)}
+              className="group w-full text-left rounded-xl p-5 h-full flex flex-col transition-transform hover:-translate-y-1"
+              style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+            >
+              <div className="w-11 h-11 rounded-lg flex items-center justify-center mb-4 transition-transform group-hover:scale-110" style={{ background: 'var(--accent-dim)' }}>
+                <cat.icon size={20} style={{ color: 'var(--accent)' }} strokeWidth={1.6} />
+              </div>
+              <h3 className="font-body font-semibold text-sm" style={{ color: 'var(--text)' }}>{cat.name}</h3>
+              <p className="font-body text-xs mt-1 flex-1" style={{ color: 'var(--text-muted)' }}>{cat.desc}</p>
+              <div className="flex items-center gap-1 mt-4 font-body text-xs font-medium" style={{ color: 'var(--accent)' }}>
+                Browse <ChevronRight size={13} className="transition-transform group-hover:translate-x-1" />
+              </div>
+            </button>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* PRODUCT CARD                                                        */
+/* ------------------------------------------------------------------ */
+function ProductCard({ product, onView, onAddToCart }) {
+  return (
+    <div className="rounded-xl overflow-hidden flex flex-col transition-transform hover:-translate-y-1" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+      <div className="relative">
+        <IconTile Icon={product.icon} />
+        <div className="absolute top-2 left-2 flex flex-col gap-1.5 items-start">
+          {product.isBestSeller && <Badge tone="gold">Best Seller</Badge>}
+          {product.isNew && <Badge tone="accent">New</Badge>}
+        </div>
+        {!product.stock && (
+          <div className="absolute top-2 right-2"><Badge tone="red">Out of Stock</Badge></div>
+        )}
+        <div className="absolute bottom-2 right-2">
+          <span className="font-mono text-xs font-bold px-2 py-1 rounded" style={{ background: 'rgba(10,11,13,0.75)', color: 'var(--stock)' }}>
+            -{product.discount}%
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 flex flex-col flex-1">
+        <h3 className="font-body font-semibold text-sm leading-snug" style={{ color: 'var(--text)' }}>{product.name}</h3>
+        <p className="font-body text-xs mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>{product.description}</p>
+
+        <div className="flex items-center gap-1.5 mt-2.5">
+          <Stars rating={product.rating} size={12} />
+          <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>{product.rating} ({product.reviewCount})</span>
+        </div>
+
+        <div className="flex items-baseline gap-2 mt-3">
+          <span className="font-mono text-lg font-bold" style={{ color: 'var(--text)' }}>₹{product.price}</span>
+          <span className="font-mono text-xs line-through" style={{ color: 'var(--text-muted)' }}>₹{product.originalPrice}</span>
+        </div>
+
+        <div className="flex items-center gap-1.5 mt-1.5">
+          {product.stock ? (
+            <span className="font-mono text-[10px] uppercase tracking-wide" style={{ color: 'var(--stock)' }}>● In Stock</span>
+          ) : (
+            <span className="font-mono text-[10px] uppercase tracking-wide" style={{ color: 'var(--out)' }}>● Out of Stock</span>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2 mt-4">
+          <button
+            onClick={() => onView(product)}
+            className="w-full font-body text-xs font-semibold py-2.5 rounded-full"
+            style={{ border: '1px solid var(--border)', color: 'var(--text)' }}
+          >
+            View Product
+          </button>
+          <a
+            href={waLink(buildProductMessage(product, 1))}
+            target="_blank" rel="noopener noreferrer"
+            className="w-full flex items-center justify-center gap-1.5 font-body text-xs font-semibold py-2.5 rounded-full"
+            style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+          >
+            <MessageCircle size={13} /> Order on WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* PRODUCT GRID / SHOP SECTION                                         */
+/* ------------------------------------------------------------------ */
+function Shop({ searchQuery, setSearchQuery, activeCategory, setActiveCategory, onView, onAddToCart }) {
+  const [sortBy, setSortBy] = useState('featured');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const filtered = useMemo(() => {
+    let list = PRODUCTS.filter((p) => {
+      const catOk = activeCategory === 'All' || p.category === activeCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const searchOk = !q || [p.name, p.category, p.description, ...p.tags].join(' ').toLowerCase().includes(q);
+      return catOk && searchOk;
+    });
+    switch (sortBy) {
+      case 'newest': list = [...list].sort((a, b) => b.isNew - a.isNew); break;
+      case 'price-asc': list = [...list].sort((a, b) => a.price - b.price); break;
+      case 'price-desc': list = [...list].sort((a, b) => b.price - a.price); break;
+      case 'rating': list = [...list].sort((a, b) => b.rating - a.rating); break;
+      case 'bestselling': list = [...list].sort((a, b) => b.isBestSeller - a.isBestSeller); break;
+      default: list = [...list].sort((a, b) => b.isFeatured - a.isFeatured);
+    }
+    return list;
+  }, [searchQuery, activeCategory, sortBy]);
+
+  return (
+    <section id="shop" className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-20" style={{ borderTop: '1px solid var(--border)' }}>
+      <Reveal>
+        <div className="flex items-end justify-between mb-6 flex-wrap gap-3">
+          <div>
+            <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Catalog</span>
+            <h2 className="font-display uppercase text-3xl md:text-4xl mt-2" style={{ color: 'var(--text)' }}>Featured Products</h2>
+          </div>
+          <button
+            onClick={() => setFiltersOpen(!filtersOpen)}
+            className="md:hidden flex items-center gap-1.5 font-body text-xs font-semibold px-3 py-2 rounded-full"
+            style={{ border: '1px solid var(--border)', color: 'var(--text)' }}
+          >
+            <SlidersHorizontal size={13} /> Filters
+          </button>
+        </div>
+      </Reveal>
+
+      <div className={`flex-wrap items-center gap-2 mb-8 ${filtersOpen ? 'flex' : 'hidden md:flex'}`}>
+        {['All', ...CATEGORIES.map((c) => c.id)].map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setActiveCategory(cat)}
+            className="font-body text-xs font-medium px-3.5 py-2 rounded-full transition-colors"
+            style={
+              activeCategory === cat
+                ? { background: 'var(--accent)', color: '#0A0B0D' }
+                : { background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)' }
+            }
+          >
+            {cat === 'All' ? 'All' : CATEGORIES.find((c) => c.id === cat)?.name || cat}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-2">
+          <span className="font-mono text-[11px] hidden md:block" style={{ color: 'var(--text-muted)' }}>SORT</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="font-body text-xs px-3 py-2 rounded-full outline-none"
+            style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}
+          >
+            <option value="featured">Featured</option>
+            <option value="newest">Newest</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="bestselling">Best Selling</option>
+          </select>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="text-center py-20">
+          <AlertCircle size={32} style={{ color: 'var(--text-muted)' }} className="mx-auto mb-3" />
+          <p className="font-body font-semibold text-sm" style={{ color: 'var(--text)' }}>No products found</p>
+          <p className="font-body text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Try a different search term, or browse a category above.</p>
+          <button
+            onClick={() => { setSearchQuery(''); setActiveCategory('All'); }}
+            className="font-body text-xs font-semibold px-4 py-2 rounded-full mt-4"
+            style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
+          {filtered.map((p, i) => (
+            <Reveal key={p.id} delay={(i % 4) * 0.05}>
+              <ProductCard product={p} onView={onView} onAddToCart={onAddToCart} />
+            </Reveal>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* BEST SELLERS                                                        */
+/* ------------------------------------------------------------------ */
+function BestSellers({ onView }) {
+  const items = PRODUCTS.filter((p) => p.isBestSeller);
+  return (
+    <section id="best-sellers" className="py-16 md:py-20" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-6">
+        <Reveal>
+          <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--gold)' }}>Fan Favorites</span>
+          <h2 className="font-display uppercase text-3xl md:text-4xl mt-2 mb-8" style={{ color: 'var(--text)' }}>Best Sellers</h2>
+        </Reveal>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
+          {items.map((p, i) => (
+            <Reveal key={p.id} delay={(i % 4) * 0.05}>
+              <ProductCard product={p} onView={onView} />
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* WHY CHOOSE US                                                       */
+/* ------------------------------------------------------------------ */
+function WhyChooseUs() {
+  const items = [
+    [ShieldCheck, 'Quality Products', 'Carefully selected automotive accessories.'],
+    [MessageCircle, 'Easy Ordering', 'Order directly through WhatsApp in seconds.'],
+    [Headphones, 'Customer Support', 'Fast assistance whenever you need it.'],
+    [Check, 'Secure & Simple', 'A straightforward shopping experience without unnecessary complexity.'],
+    [Sparkles, 'Curated Selection', 'Products selected specifically for automotive enthusiasts and everyday drivers.'],
+  ];
+  return (
+    <section className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-20">
+      <Reveal>
+        <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Trust</span>
+        <h2 className="font-display uppercase text-3xl md:text-4xl mt-2 mb-8" style={{ color: 'var(--text)' }}>Why Choose Us?</h2>
+      </Reveal>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        {items.map(([Icon, title, desc], i) => (
+          <Reveal key={title} delay={i * 0.05}>
+            <div className="rounded-xl p-5 h-full" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+              <Icon size={20} style={{ color: 'var(--accent)' }} className="mb-3" />
+              <h3 className="font-body font-semibold text-sm" style={{ color: 'var(--text)' }}>{title}</h3>
+              <p className="font-body text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{desc}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* HOW IT WORKS                                                        */
+/* ------------------------------------------------------------------ */
+function HowItWorks() {
+  const steps = [
+    ['01', 'Choose Your Product', 'Browse our automotive accessories and select what you need.'],
+    ['02', 'Order on WhatsApp', 'Tap the WhatsApp button and send your product details instantly.'],
+    ['03', 'Confirm Your Order', 'Our team will confirm availability, price and delivery details with you.'],
+  ];
+  return (
+    <section className="py-16 md:py-20" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-6">
+        <Reveal>
+          <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Process</span>
+          <h2 className="font-display uppercase text-3xl md:text-4xl mt-2 mb-10" style={{ color: 'var(--text)' }}>How It Works</h2>
+        </Reveal>
+        <div className="grid md:grid-cols-3 gap-6">
+          {steps.map(([n, title, desc], i) => (
+            <Reveal key={n} delay={i * 0.1}>
+              <div>
+                <div className="font-mono text-4xl font-bold mb-3" style={{ color: 'var(--accent)', opacity: 0.5 }}>{n}</div>
+                <h3 className="font-display uppercase text-lg" style={{ color: 'var(--text)' }}>{title}</h3>
+                <p className="font-body text-sm mt-2 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{desc}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* FEEDBACK                                                             */
+/* ------------------------------------------------------------------ */
+function Feedback({ reviews, onSubmit }) {
+  const [form, setForm] = useState({ name: '', product: '', rating: 5, review: '' });
+  const [errors, setErrors] = useState({});
+  const [success, setSuccess] = useState(false);
+
+  const validate = () => {
+    const e = {};
+    if (!form.name.trim()) e.name = 'Please enter your name';
+    if (!form.product) e.product = 'Please select a product';
+    if (!form.review.trim() || form.review.trim().length < 10) e.review = 'Review should be at least 10 characters';
+    return e;
+  };
+
+  const handleSubmit = (ev) => {
+    ev.preventDefault();
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+    onSubmit({
+      id: Date.now(),
+      name: form.name.trim(),
+      rating: form.rating,
+      review: form.review.trim(),
+      product: form.product,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    setForm({ name: '', product: '', rating: 5, review: '' });
+    setSuccess(true);
+    setTimeout(() => setSuccess(false), 4000);
+  };
+
+  return (
+    <section id="feedback" className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-20" style={{ borderTop: '1px solid var(--border)' }}>
+      <Reveal>
+        <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>Reviews</span>
+        <h2 className="font-display uppercase text-3xl md:text-4xl mt-2 mb-10" style={{ color: 'var(--text)' }}>What Our Customers Say</h2>
+      </Reveal>
+
+      <div className="grid lg:grid-cols-5 gap-10">
+        <div className="lg:col-span-3">
+          <div className="grid sm:grid-cols-2 gap-4">
+            {reviews.slice().reverse().map((r, i) => (
+              <Reveal key={r.id} delay={(i % 4) * 0.05}>
+                <div className="rounded-xl p-5 h-full flex flex-col" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-body font-semibold text-sm" style={{ color: 'var(--text)' }}>{r.name}</span>
+                    <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>{r.date}</span>
+                  </div>
+                  <Stars rating={r.rating} size={12} />
+                  <p className="font-body text-xs mt-3 leading-relaxed flex-1" style={{ color: 'var(--text-muted)' }}>{r.review}</p>
+                  {r.product && (
+                    <span className="font-mono text-[10px] uppercase tracking-wide mt-3" style={{ color: 'var(--accent)' }}>{r.product}</span>
+                  )}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-2">
+          <Reveal>
+            <div className="rounded-xl p-6" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+              <h3 className="font-display uppercase text-lg mb-4" style={{ color: 'var(--text)' }}>Leave Feedback</h3>
+
+              {success && (
+                <div className="flex items-center gap-2 mb-4 px-3 py-2.5 rounded-lg" style={{ background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.3)' }}>
+                  <CheckCircle2 size={16} style={{ color: 'var(--stock)' }} />
+                  <span className="font-body text-xs" style={{ color: 'var(--stock)' }}>Thanks! Your feedback has been submitted.</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+                <div>
+                  <label className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Name</label>
+                  <input
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full font-body text-sm rounded-lg px-3.5 py-2.5 outline-none"
+                    style={{ background: 'var(--surface-2)', border: `1px solid ${errors.name ? 'var(--out)' : 'var(--border)'}`, color: 'var(--text)' }}
+                    placeholder="Your name"
+                  />
+                  {errors.name && <span className="font-body text-[11px]" style={{ color: 'var(--out)' }}>{errors.name}</span>}
+                </div>
+
+                <div>
+                  <label className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Product</label>
+                  <select
+                    value={form.product}
+                    onChange={(e) => setForm({ ...form, product: e.target.value })}
+                    className="w-full font-body text-sm rounded-lg px-3.5 py-2.5 outline-none"
+                    style={{ background: 'var(--surface-2)', border: `1px solid ${errors.product ? 'var(--out)' : 'var(--border)'}`, color: 'var(--text)' }}
+                  >
+                    <option value="">Select a product</option>
+                    {PRODUCTS.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+                  </select>
+                  {errors.product && <span className="font-body text-[11px]" style={{ color: 'var(--out)' }}>{errors.product}</span>}
+                </div>
+
+                <div>
+                  <label className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Rating</label>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button type="button" key={n} onClick={() => setForm({ ...form, rating: n })}>
+                        <Star size={22} style={{ color: 'var(--gold)' }} fill={n <= form.rating ? 'var(--gold)' : 'none'} strokeWidth={1.5} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Review</label>
+                  <textarea
+                    value={form.review}
+                    onChange={(e) => setForm({ ...form, review: e.target.value })}
+                    rows={3}
+                    className="w-full font-body text-sm rounded-lg px-3.5 py-2.5 outline-none resize-none"
+                    style={{ background: 'var(--surface-2)', border: `1px solid ${errors.review ? 'var(--out)' : 'var(--border)'}`, color: 'var(--text)' }}
+                    placeholder="Tell us what you think..."
+                  />
+                  {errors.review && <span className="font-body text-[11px]" style={{ color: 'var(--out)' }}>{errors.review}</span>}
+                </div>
+
+                <button type="submit" className="w-full font-body font-semibold text-sm py-3 rounded-full mt-1" style={{ background: 'var(--accent)', color: '#0A0B0D' }}>
+                  Submit Feedback
+                </button>
+              </form>
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* ABOUT                                                                */
+/* ------------------------------------------------------------------ */
+function About() {
+  return (
+    <section id="about" className="py-16 md:py-20" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
+        <Reveal>
+          <span className="font-mono text-xs tracking-[0.2em] uppercase" style={{ color: 'var(--accent)' }}>About Us</span>
+          <h2 className="font-display uppercase text-3xl md:text-4xl mt-2 mb-5" style={{ color: 'var(--text)' }}>Built for Better Drives.</h2>
+          <p className="font-body text-sm md:text-base leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            We curate practical, stylish and innovative automotive accessories designed to improve everyday driving. Our goal is to make discovering and ordering useful car accessories simple, convenient and reliable.
+          </p>
+          <p className="font-body text-sm mt-6" style={{ color: 'var(--text)' }}>
+            Owned &amp; Managed by <span className="font-semibold">{OWNER}</span>
+          </p>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* CONTACT                                                              */
+/* ------------------------------------------------------------------ */
+function Contact() {
+  return (
+    <section id="contact" className="max-w-4xl mx-auto px-4 md:px-6 py-16 md:py-20 text-center">
+      <Reveal>
+        <h2 className="font-display uppercase text-3xl md:text-4xl mb-4" style={{ color: 'var(--text)' }}>
+          Need Help Choosing the Right Accessory?
+        </h2>
+        <p className="font-body text-sm md:text-base mb-8 max-w-xl mx-auto" style={{ color: 'var(--text-muted)' }}>
+          Have a question about a product, compatibility or your order? Contact us directly on WhatsApp.
+        </p>
+        <a
+          href={waLink(buildHelpMessage())}
+          target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 font-body font-semibold text-sm px-7 py-3.5 rounded-full"
+          style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+        >
+          <MessageCircle size={17} /> Chat on WhatsApp
+        </a>
+        <div className="flex items-center justify-center gap-6 mt-8 font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+          <span>Owner: {OWNER}</span>
+          <span style={{ color: 'var(--border)' }}>|</span>
+          <span>WhatsApp: +91 97479 95931</span>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* FOOTER                                                               */
+/* ------------------------------------------------------------------ */
+function Footer({ onNav }) {
+  const links = [['home', 'Home'], ['shop', 'Shop'], ['categories', 'Categories'], ['best-sellers', 'Best Sellers'], ['about', 'About'], ['feedback', 'Feedback'], ['contact', 'Contact']];
+  return (
+    <footer style={{ background: 'var(--bg-alt)', borderTop: '1px solid var(--border)' }}>
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 grid md:grid-cols-4 gap-8">
+        <div className="md:col-span-2">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-7 h-7 rounded flex items-center justify-center" style={{ background: 'var(--accent)' }}>
+              <Car size={16} color="#0A0B0D" />
+            </div>
+            <span className="font-display text-lg tracking-wide" style={{ color: 'var(--text)' }}>{BRAND}</span>
+          </div>
+          <p className="font-body text-xs leading-relaxed max-w-xs" style={{ color: 'var(--text-muted)' }}>
+            Premium, carefully curated automotive accessories — ordered simply and quickly over WhatsApp.
+          </p>
+        </div>
+        <div>
+          <h4 className="font-mono text-[11px] uppercase tracking-wider mb-3" style={{ color: 'var(--text)' }}>Navigate</h4>
+          <div className="flex flex-col gap-2">
+            {links.map(([id, label]) => (
+              <button key={id} onClick={() => onNav(id)} className="text-left font-body text-xs" style={{ color: 'var(--text-muted)' }}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h4 className="font-mono text-[11px] uppercase tracking-wider mb-3" style={{ color: 'var(--text)' }}>Support</h4>
+          <div className="flex flex-col gap-2 font-body text-xs" style={{ color: 'var(--text-muted)' }}>
+            <span>WhatsApp: +91 97479 95931</span>
+            <span>Owner: {OWNER}</span>
+            <span className="mt-2" style={{ color: 'var(--text-muted)' }}>Privacy Policy</span>
+            <span style={{ color: 'var(--text-muted)' }}>Terms &amp; Conditions</span>
+            <span style={{ color: 'var(--text-muted)' }}>Shipping Policy</span>
+            <span style={{ color: 'var(--text-muted)' }}>Refund Policy</span>
+          </div>
+        </div>
+      </div>
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-4 font-mono text-[11px]" style={{ borderTop: '1px solid var(--border)', color: 'var(--text-muted)' }}>
+        © 2026 {BRAND}. All Rights Reserved.
+      </div>
+    </footer>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* FLOATING WHATSAPP                                                    */
+/* ------------------------------------------------------------------ */
+function FloatingWhatsApp() {
+  const [hover, setHover] = useState(false);
+  return (
+    <a
+      href={waLink(buildHelpMessage())}
+      target="_blank" rel="noopener noreferrer"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full shadow-lg transition-all"
+      style={{ background: 'var(--accent)', color: '#0A0B0D', padding: hover ? '12px 18px' : '14px' }}
+    >
+      <MessageCircle size={22} />
+      {hover && <span className="font-body text-sm font-semibold whitespace-nowrap">Chat with us</span>}
+    </a>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* PRODUCT MODAL                                                        */
+/* ------------------------------------------------------------------ */
+function ProductModal({ product, onClose, onAddToCart, reviews }) {
+  const [qty, setQty] = useState(1);
+  const [variant, setVariant] = useState(product?.variants?.[0]?.options?.[0] || '');
+  const productReviews = reviews.filter((r) => r.product === product.name);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center" style={{ background: 'rgba(0,0,0,0.7)' }} onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full md:max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-2xl md:rounded-2xl"
+        style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
+      >
+        <div className="sticky top-0 flex justify-end p-3 z-10" style={{ background: 'var(--surface)' }}>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="px-5 md:px-8 pb-8 grid md:grid-cols-2 gap-8">
+          <div>
+            <IconTile Icon={product.icon} size="large" />
+            <div className="flex gap-2 mt-3">
+              {product.isBestSeller && <Badge tone="gold">Best Seller</Badge>}
+              {product.isNew && <Badge tone="accent">New</Badge>}
+              <Badge tone="green">-{product.discount}% OFF</Badge>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display uppercase text-2xl" style={{ color: 'var(--text)' }}>{product.name}</h2>
+            <div className="flex items-center gap-2 mt-2">
+              <Stars rating={product.rating} size={14} />
+              <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>{product.rating} ({product.reviewCount} reviews)</span>
+            </div>
+
+            <div className="flex items-baseline gap-2 mt-4">
+              <span className="font-mono text-2xl font-bold" style={{ color: 'var(--text)' }}>₹{product.price}</span>
+              <span className="font-mono text-sm line-through" style={{ color: 'var(--text-muted)' }}>₹{product.originalPrice}</span>
+            </div>
+
+            <p className="font-body text-sm mt-4 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{product.description}</p>
+
+            <div className="mt-4 flex flex-col gap-1.5">
+              {product.features.map((f) => (
+                <div key={f} className="flex items-center gap-2">
+                  <Check size={13} style={{ color: 'var(--accent)' }} />
+                  <span className="font-body text-xs" style={{ color: 'var(--text)' }}>{f}</span>
+                </div>
+              ))}
+            </div>
+
+            {product.variants?.length > 0 && (
+              <div className="mt-5">
+                {product.variants.map((v) => (
+                  <div key={v.name} className="mb-3">
+                    <span className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>{v.name}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {v.options.map((opt) => (
+                        <button
+                          key={opt}
+                          onClick={() => setVariant(opt)}
+                          className="font-body text-xs px-3 py-1.5 rounded-full"
+                          style={variant === opt ? { background: 'var(--accent)', color: '#0A0B0D' } : { border: '1px solid var(--border)', color: 'var(--text)' }}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-5">
+              <span className="font-body text-xs font-medium block mb-1.5" style={{ color: 'var(--text-muted)' }}>Quantity</span>
+              <div className="flex items-center gap-3">
+                <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-8 h-8 flex items-center justify-center rounded-full" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Minus size={13} /></button>
+                <span className="font-mono text-sm w-6 text-center" style={{ color: 'var(--text)' }}>{qty}</span>
+                <button onClick={() => setQty(qty + 1)} className="w-8 h-8 flex items-center justify-center rounded-full" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Plus size={13} /></button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 mt-4">
+              <Truck size={14} style={{ color: 'var(--text-muted)' }} />
+              <span className="font-body text-xs" style={{ color: 'var(--text-muted)' }}>Delivery details confirmed with you on WhatsApp after ordering</span>
+            </div>
+            <div className="flex items-center gap-2 mt-1.5">
+              {product.stock ? (
+                <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--stock)' }}>● In Stock</span>
+              ) : (
+                <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--out)' }}>● Out of Stock</span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2.5 mt-6">
+              <a
+                href={waLink(buildProductMessage(product, qty))}
+                target="_blank" rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 font-body font-semibold text-sm py-3 rounded-full"
+                style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+              >
+                <MessageCircle size={16} /> Order on WhatsApp
+              </a>
+              <button
+                onClick={() => { onAddToCart(product, qty); onClose(); }}
+                className="w-full font-body font-semibold text-sm py-3 rounded-full"
+                style={{ border: '1px solid var(--border)', color: 'var(--text)' }}
+              >
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {productReviews.length > 0 && (
+          <div className="px-5 md:px-8 pb-8" style={{ borderTop: '1px solid var(--border)' }}>
+            <h3 className="font-display uppercase text-base mt-5 mb-3" style={{ color: 'var(--text)' }}>Customer Reviews</h3>
+            <div className="flex flex-col gap-3">
+              {productReviews.map((r) => (
+                <div key={r.id} className="rounded-lg p-3.5" style={{ background: 'var(--surface-2)' }}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-body text-xs font-semibold" style={{ color: 'var(--text)' }}>{r.name}</span>
+                    <Stars rating={r.rating} size={11} />
+                  </div>
+                  <p className="font-body text-xs mt-1.5" style={{ color: 'var(--text-muted)' }}>{r.review}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* CART DRAWER                                                          */
+/* ------------------------------------------------------------------ */
+function CartDrawer({ open, onClose, cart, updateQty, removeItem, clearCart }) {
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+
+  return (
+    <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`}>
+      <div
+        onClick={onClose}
+        className="absolute inset-0 transition-opacity"
+        style={{ background: 'rgba(0,0,0,0.6)', opacity: open ? 1 : 0 }}
+      />
+      <div
+        className="absolute right-0 top-0 h-full w-full max-w-sm flex flex-col transition-transform"
+        style={{ background: 'var(--surface)', borderLeft: '1px solid var(--border)', transform: open ? 'translateX(0)' : 'translateX(100%)' }}
+      >
+        <div className="flex items-center justify-between p-5" style={{ borderBottom: '1px solid var(--border)' }}>
+          <h3 className="font-display uppercase text-lg" style={{ color: 'var(--text)' }}>Your Cart ({totalQty})</h3>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full" style={{ background: 'var(--surface-2)', color: 'var(--text)' }}><X size={16} /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+          {cart.length === 0 ? (
+            <div className="text-center py-16">
+              <ShoppingCart size={28} style={{ color: 'var(--text-muted)' }} className="mx-auto mb-3" />
+              <p className="font-body text-sm" style={{ color: 'var(--text-muted)' }}>Your cart is empty</p>
+            </div>
+          ) : (
+            cart.map((item) => (
+              <div key={item.id} className="flex gap-3 pb-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                <div className="w-16 h-16 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--surface-2)' }}>
+                  <item.icon size={22} style={{ color: 'var(--accent)' }} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-body text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>{item.name}</p>
+                  <p className="font-mono text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>₹{item.price}</p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <button onClick={() => updateQty(item.id, item.qty - 1)} className="w-6 h-6 flex items-center justify-center rounded-full" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Minus size={11} /></button>
+                    <span className="font-mono text-xs w-4 text-center" style={{ color: 'var(--text)' }}>{item.qty}</span>
+                    <button onClick={() => updateQty(item.id, item.qty + 1)} className="w-6 h-6 flex items-center justify-center rounded-full" style={{ border: '1px solid var(--border)', color: 'var(--text)' }}><Plus size={11} /></button>
+                    <button onClick={() => removeItem(item.id)} className="ml-auto font-body text-[11px]" style={{ color: 'var(--out)' }}>Remove</button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {cart.length > 0 && (
+          <div className="p-5" style={{ borderTop: '1px solid var(--border)' }}>
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-body text-sm" style={{ color: 'var(--text-muted)' }}>Subtotal</span>
+              <span className="font-mono text-lg font-bold" style={{ color: 'var(--text)' }}>₹{subtotal}</span>
+            </div>
+            <p className="font-body text-[11px] mb-4" style={{ color: 'var(--text-muted)' }}>Final price confirmed on WhatsApp</p>
+            <a
+              href={waLink(buildCartMessage(cart, subtotal))}
+              target="_blank" rel="noopener noreferrer"
+              className="w-full flex items-center justify-center gap-2 font-body font-semibold text-sm py-3 rounded-full"
+              style={{ background: 'var(--accent)', color: '#0A0B0D' }}
+            >
+              <MessageCircle size={16} /> Checkout via WhatsApp
+            </a>
+            <button onClick={clearCart} className="w-full font-body text-xs mt-3" style={{ color: 'var(--text-muted)' }}>Clear cart</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* TOAST                                                                */
+/* ------------------------------------------------------------------ */
+function Toast({ message }) {
+  if (!message) return null;
+  return (
+    <div
+      className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full shadow-lg"
+      style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
+    >
+      <CheckCircle2 size={15} style={{ color: 'var(--stock)' }} />
+      <span className="font-body text-xs font-medium" style={{ color: 'var(--text)' }}>{message}</span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* APP                                                                  */
+/* ------------------------------------------------------------------ */
+export default function App() {
+  const [cart, setCart] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [reviews, setReviews] = useState(SEED_REVIEWS);
+  const [toast, setToast] = useState('');
+
+  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
+
+  const handleNav = (id) => {
+    setMobileOpen(false);
+    if (id === 'shop') setActiveCategory('All');
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleSelectCategory = (catId) => {
+    setActiveCategory(catId);
+    document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const addToCart = (product, qty = 1) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.id === product.id);
+      if (existing) {
+        return prev.map((i) => (i.id === product.id ? { ...i, qty: i.qty + qty } : i));
+      }
+      return [...prev, { id: product.id, name: product.name, price: product.price, icon: product.icon, qty }];
+    });
+    showToast('Added to cart');
+  };
+
+  const updateQty = (id, qty) => {
+    if (qty <= 0) { removeItem(id); return; }
+    setCart((prev) => prev.map((i) => (i.id === id ? { ...i, qty } : i)));
+  };
+  const removeItem = (id) => setCart((prev) => prev.filter((i) => i.id !== id));
+  const clearCart = () => setCart([]);
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+
+  return (
+    <div className="min-h-screen font-body" style={{ background: 'var(--bg)' }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+        :root {
+          --bg:#0A0B0D; --bg-alt:#0D0F12; --surface:#15171B; --surface-2:#1D2025;
+          --border:#2A2E35; --text:#F2F1ED; --text-muted:#8B92A0;
+          --accent:#FF4A23; --accent-hover:#FF6640; --accent-dim:rgba(255,74,35,0.14);
+          --gold:#C9A961; --stock:#4ADE80; --out:#F87171;
+        }
+        .font-display { font-family: 'Oswald', sans-serif; }
+        .font-body { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        a, button { cursor: pointer; }
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+          outline: 2px solid var(--accent); outline-offset: 2px;
+        }
+      `}</style>
+
+      <Nav
+        cartCount={cartCount}
+        onCartClick={() => setCartOpen(true)}
+        onNav={handleNav}
+        mobileOpen={mobileOpen}
+        setMobileOpen={setMobileOpen}
+        searchOpen={searchOpen}
+        setSearchOpen={setSearchOpen}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+      />
+
+      <Hero onNav={handleNav} />
+      <TrustStrip />
+      <Categories onSelectCategory={handleSelectCategory} />
+      <Shop
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        activeCategory={activeCategory}
+        setActiveCategory={setActiveCategory}
+        onView={setSelectedProduct}
+        onAddToCart={addToCart}
+      />
+      <BestSellers onView={setSelectedProduct} />
+      <WhyChooseUs />
+      <HowItWorks />
+      <Feedback reviews={reviews} onSubmit={(r) => setReviews((prev) => [...prev, r])} />
+      <About />
+      <Contact />
+      <Footer onNav={handleNav} />
+      <FloatingWhatsApp />
+
+      {selectedProduct && (
+        <ProductModal
+          product={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onAddToCart={addToCart}
+          reviews={reviews}
+        />
+      )}
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        updateQty={updateQty}
+        removeItem={removeItem}
+        clearCart={clearCart}
+      />
+
+      <Toast message={toast} />
+    </div>
+  );
+}
